@@ -1,0 +1,152 @@
+// This is your Prisma schema file.
+// Learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User model
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  password  String     // bcrypt hashed
+  firstName String
+  lastName  String
+  phone     String?    @unique
+  
+  // MoMo/Airtel integration
+  mobileMoneyProvider String? // "MTN" | "Airtel"
+  mobileMoneyAccount  String? @db.Text // Encrypted
+  
+  // Financial data
+  monthlyBudget     Decimal @default(0)
+  currentBalance    Decimal @default(0)
+  
+  // Relations
+  budgets           Budget[]
+  transactions      Transaction[]
+  bills             Bill[]
+  categories        Category[]
+  allocations       Allocation[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Budget categories
+model Category {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name   String
+  budget Decimal // Monthly limit
+  spent  Decimal @default(0)
+  icon   String?
+  color  String?
+  
+  budgets      Budget[]
+  transactions Transaction[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@unique([userId, name])
+}
+
+// Budget tracking
+model Budget {
+  id         String @id @default(cuid())
+  userId     String
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  
+  limit      Decimal
+  spent      Decimal @default(0)
+  month      Int     // 1-12
+  year       Int
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@unique([userId, categoryId, month, year])
+}
+
+// Transaction tracking
+model Transaction {
+  id         String @id @default(cuid())
+  userId     String
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  
+  description String
+  amount      Decimal
+  type        String  // "expense" | "income"
+  source      String? // "manual" | "momo" | "airtel"
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Recurring bills
+model Bill {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name        String
+  amount      Decimal
+  dueDate     Int     // Day of month (1-31)
+  frequency   String  // "monthly" | "quarterly" | "annual"
+  provider    String  // "ZESCO" | "DStv" | "Airtel" etc
+  
+  isActive    Boolean @default(true)
+  lastPaid    DateTime?
+  nextDue     DateTime
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Money Allocation - where each category's money goes
+model Allocation {
+  id          String @id @default(cuid())
+  userId      String
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  categoryName  String  // "Tithe", "Savings", "Rent", etc
+  amount        Decimal // Amount allocated to this category
+  percentage    Int     // 10, 20, 30, etc
+  
+  // Destination account details
+  accountType   String  // "mobile_money" | "bank_account"
+  accountNumber String  // Phone number for MoMo or account number for bank
+  accountName   String? // Account holder name
+  provider      String? // "MTN" | "Airtel" | "FNB" | etc
+  
+  // Transfer tracking
+  status        String  @default("pending") // "pending" | "transferred" | "failed"
+  transferredAt DateTime?
+  transactionId String? // Reference ID from payment provider
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Audit log for sensitive operations
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String   // "login" | "bill_paid" | "budget_adjusted" etc
+  details   String   @db.Text
+  ipAddress String?
+  
+  createdAt DateTime @default(now())
+}

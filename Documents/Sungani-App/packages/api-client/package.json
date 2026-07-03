@@ -1,0 +1,15 @@
+{
+  "name": "@sungani/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./client.ts",
+  "types": "./client.ts",
+  "scripts": {
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "axios": "^1.6.2",
+    "@sungani/shared": "workspace:*",
+    "typescript": "^5.3.0"
+  }
+}
